@@ -1,0 +1,140 @@
+<!-- index.html con rol de administrador (puede eliminar preguntas) -->
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sitio de Preguntas con Admin</title>
+    <style>
+      body { font-family: system-ui, sans-serif; background-color: #f8fafc; margin: 0; padding: 1rem; }
+      .container { max-width: 800px; margin: 0 auto; background: white; border-radius: 1rem; padding: 1.5rem; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1); }
+      h1 { text-align: center; }
+      input, textarea, button { font: inherit; }
+      .question { border: 1px solid #ddd; border-radius: 0.5rem; padding: 0.75rem; margin-top: 0.75rem; position: relative; }
+      .delete-btn { position: absolute; top: 0.5rem; right: 0.5rem; background: #f87171; color: white; border: none; border-radius: 0.25rem; padding: 2px 6px; cursor: pointer; }
+      .delete-btn:hover { background: #dc2626; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <script type="text/babel">
+      function App() {
+        const [questions, setQuestions] = React.useState(() => {
+          try {
+            const raw = localStorage.getItem("preguntas_app_v2");
+            return raw ? JSON.parse(raw) : [];
+          } catch {
+            return [];
+          }
+        });
+        const [title, setTitle] = React.useState("");
+        const [details, setDetails] = React.useState("");
+        const [author, setAuthor] = React.useState("");
+        const [isAdmin, setIsAdmin] = React.useState(false);
+        const [adminCode, setAdminCode] = React.useState("");
+
+        React.useEffect(() => {
+          localStorage.setItem("preguntas_app_v2", JSON.stringify(questions));
+        }, [questions]);
+
+        function addQuestion(e) {
+          e.preventDefault();
+          if (!title.trim()) return alert("Escribe una pregunta");
+          const newQ = {
+            id: Date.now(),
+            title,
+            details,
+            author: author || "Anónimo",
+            createdAt: new Date().toLocaleString(),
+            answers: []
+          };
+          setQuestions([newQ, ...questions]);
+          setTitle(""); setDetails(""); setAuthor("");
+        }
+
+        function addAnswer(qId, text) {
+          if (!text.trim()) return;
+          setQuestions(prev => prev.map(q =>
+            q.id === qId ? { ...q, answers: [...q.answers, { text, date: new Date().toLocaleString() }] } : q
+          ));
+        }
+
+        function deleteQuestion(qId) {
+          if (!isAdmin) return alert("Solo el administrador puede eliminar preguntas.");
+          if (!confirm("¿Seguro que deseas eliminar esta pregunta?")) return;
+          setQuestions(prev => prev.filter(q => q.id !== qId));
+        }
+
+        function handleLogin() {
+          if (adminCode === "1234") {
+            setIsAdmin(true);
+            alert("Modo administrador activado");
+          } else {
+            alert("Código incorrecto");
+          }
+        }
+
+        return (
+          <div className="container">
+            <h1>Sitio de Preguntas</h1>
+
+            {!isAdmin && (
+              <div style={{marginBottom:'1rem',textAlign:'center'}}>
+                <input type="password" value={adminCode} onChange={e=>setAdminCode(e.target.value)} placeholder="Código de admin" />
+                <button onClick={handleLogin}>Entrar como admin</button>
+              </div>
+            )}
+
+            {isAdmin && <div style={{textAlign:'center',marginBottom:'1rem',color:'#16a34a'}}>Eres administrador ✅</div>}
+
+            <form onSubmit={addQuestion}>
+              <label>Título:</label>
+              <input value={title} onChange={e => setTitle(e.target.value)} style={{width:'100%',margin:'4px 0',padding:'6px'}} />
+              <label>Detalles:</label>
+              <textarea value={details} onChange={e => setDetails(e.target.value)} style={{width:'100%',margin:'4px 0',padding:'6px'}} />
+              <label>Autor:</label>
+              <input value={author} onChange={e => setAuthor(e.target.value)} style={{width:'100%',margin:'4px 0',padding:'6px'}} />
+              <button type="submit">Publicar</button>
+            </form>
+
+            <h2>Preguntas ({questions.length})</h2>
+            {questions.map(q => (
+              <div key={q.id} className="question">
+                {isAdmin && <button className="delete-btn" onClick={() => deleteQuestion(q.id)}>✕</button>}
+                <b>{q.title}</b>
+                <div style={{fontSize:'0.8rem',color:'#666'}}>por {q.author} · {q.createdAt}</div>
+                {q.details && <p>{q.details}</p>}
+                <AnswerBox q={q} onAdd={addAnswer} />
+              </div>
+            ))}
+          </div>
+        );
+      }
+
+      function AnswerBox({ q, onAdd }) {
+        const [text, setText] = React.useState("");
+        return (
+          <div style={{marginTop:'6px'}}>
+            <input value={text} onChange={e=>setText(e.target.value)} placeholder="Escribe una respuesta" style={{width:'70%',padding:'6px'}} />
+            <button onClick={()=>{onAdd(q.id, text); setText("");}}>Responder</button>
+            {q.answers.map((a,i)=>(
+              <div key={i} style={{marginTop:'4px',background:'#f9fafb',padding:'4px',borderRadius:'4px'}}>
+                <div>{a.text}</div>
+                <small style={{color:'#555'}}>{a.date}</small>
+              </div>
+            ))}
+          </div>
+        );
+      }
+
+      const root = ReactDOM.createRoot(document.getElementById('root'));
+      root.render(<App/>);
+    </script>
+  </body>
+</html>
+
